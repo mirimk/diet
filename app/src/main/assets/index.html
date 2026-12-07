@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>다이어트 기록</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<style>
+/* VOICE: 매일 손에 쥐는 실용 앱, 군더더기 없이 빠르게
+   IDEA: 헬스장 기록 수첩 + 바디맵 카드
+   PICTURE: 운동한 부위가 주황으로 차오르는 앞/뒤 인체 실루엣
+   COLOUR and TYPE: 오프화이트 바탕, 잉크, 오렌지(운동) / 블루(식단), Pretendard
+   LAYOUT: 모바일 한 컬럼, 상단 날짜, 하단 탭바 */
+:root{color-scheme:light dark;--bg:light-dark(#f4f2ee,#111215);--card:light-dark(#fff,#1b1c21);--ink:light-dark(#17181c,#f1f0ec);--mute:light-dark(#6d6a64,#9c9a94);--line:light-dark(#e6e2da,#2b2d34);--or:#ff5a26;--bl:light-dark(#2f5fe0,#6f95ff);--soft:light-dark(#f4f2ee,#24262c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip;padding-bottom:84px}
+button,input,select{font:inherit;color:inherit}
+input,select{font-size:16px;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:10px 12px;height:46px;width:100%}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--bl);outline-offset:1px}
+.btn{height:46px;border:0;border-radius:12px;padding:0 16px;font-weight:600;cursor:pointer;background:var(--ink);color:var(--bg);white-space:nowrap}
+.ghost{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
+.wrap{max-width:560px;margin:0 auto;padding:0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;margin-top:14px}
+h2{font-size:18px;margin:0 0 12px}
+.mute{color:var(--mute);font-size:14px}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.dnav{display:flex;align-items:center;justify-content:space-between;height:60px}
+.dnav b{font-size:19px}
+.dnav>div:first-of-type{flex:1;text-align:center}
+.ib{display:grid;place-items:center}
+.ib{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:18px}
+.today{font-size:13px;border:0;background:none;color:var(--bl);cursor:pointer;height:44px}
+</style>
+<header><div class="wrap dnav">
+  <button class="ib" id="prev" aria-label="이전 날">‹</button>
+  <div style="text-align:center"><b id="dlabel">오늘</b><br><button class="today" id="gotoday" hidden>오늘로</button></div>
+  <div style="display:flex;gap:6px"><button class="ib" id="next" aria-label="다음 날">›</button><button class="ib" id="gear" aria-label="설정"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg></button></div>
+</div></header>
+
+<!-- 식단 -->
+<style>
+.ring{display:grid;grid-template-columns:120px 1fr;gap:18px;align-items:center}
+.ring svg{width:120px;height:120px}
+.big{font-size:40px;font-weight:800;line-height:1.05;letter-spacing:-.02em}
+.slots{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
+.slots button{height:44px;border-radius:12px;border:1px solid var(--line);background:var(--soft);cursor:pointer;font-weight:600}
+.slots button.on{background:var(--bl);color:#fff;border-color:var(--bl)}
+.row{display:flex;gap:8px;margin-top:8px}
+.row input{flex:1 1 0;width:auto}.row .btn{flex:none}
+.qty{display:flex;align-items:center;border:1px solid var(--line);border-radius:12px;background:var(--soft);flex:none}
+.qty button{width:40px;height:44px;border:0;background:none;cursor:pointer;font-size:18px}
+.qty span{min-width:46px;text-align:center;font-size:15px}
+.hint{font-size:14px;margin-top:8px;min-height:21px}
+.meal h3{font-size:15px;margin:16px 0 4px;display:flex;justify-content:space-between}
+.item{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--line)}
+.item .n{flex:1}
+.x{width:36px;height:36px;border:0;background:none;color:var(--mute);cursor:pointer;font-size:18px;border-radius:10px}
+.empty{color:var(--mute);font-size:14px;padding:6px 0}
+.api{margin-top:6px}
+.api .src{font-size:13px;color:var(--mute);margin:8px 0 4px;display:flex;justify-content:space-between}
+.api button.r{display:flex;width:100%;text-align:left;gap:10px;align-items:center;padding:10px 4px;border:0;border-top:1px solid var(--line);background:none;cursor:pointer}
+.api .r span{flex:1}.api .r small{display:block;color:var(--mute);font-size:13px}
+</style>
+<main class="wrap">
+<section id="t-food">
+  <div class="card ring">
+    <svg viewBox="0 0 120 120" id="ring"></svg>
+    <div>
+      <div class="mute">오늘 섭취</div>
+      <div class="big num"><span id="kTotal">0</span><small style="font-size:18px"> kcal</small></div>
+      <div class="mute" id="kLeft"></div>
+      <label class="mute" style="display:flex;gap:6px;align-items:center;margin-top:6px">목표
+        <input id="goal" type="number" inputmode="numeric" style="height:36px;width:90px;padding:4px 8px"> kcal</label>
+    </div>
+  </div>
+  <div class="card">
+    <h2>음식 추가</h2>
+    <div class="slots" id="slots"></div>
+    <input id="fName" list="foodList" placeholder="예: 닭가슴살, 김밥, 바나나" autocomplete="off">
+    <datalist id="foodList"></datalist>
+    <div class="row">
+      <div class="qty"><button id="qm" aria-label="줄이기">−</button><span id="qv">1인분</span><button id="qp" aria-label="늘리기">+</button></div>
+      <input id="fKcal" type="number" inputmode="numeric" placeholder="kcal 입력" hidden>
+      <button class="btn" id="fAdd" style="margin-left:auto">추가</button>
+    </div>
+    <div class="hint" id="fHint"></div>
+    <div id="api" class="api"></div>
+  </div>
+  <div class="card meal" id="meals"></div>
+</section>
+
+<!-- 운동 -->
+<style>
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:var(--soft);border-radius:14px;padding:12px}
+.stat b{display:block;font-size:22px;letter-spacing:-.01em}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px}
+.seg button{height:44px;border-radius:12px;border:1px solid var(--line);background:var(--soft);font-weight:600;cursor:pointer}
+.seg button.on{background:var(--or);border-color:var(--or);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chips button{height:36px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:14px}
+.chips button.on{background:var(--or);color:#fff;border-color:var(--or)}
+.sets{margin-top:12px}
+.set{display:grid;grid-template-columns:32px 1fr 1fr 36px;gap:8px;align-items:center;margin-top:6px}
+.set i{font-style:normal;color:var(--mute);font-size:14px;text-align:center}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.g2 label{font-size:13px;color:var(--mute)}
+.ex{border-top:1px solid var(--line);padding:12px 0}
+.ex:first-child{border-top:0}
+.ex .top{display:flex;align-items:center;gap:8px}
+.ex .top b{flex:1}
+.tag{font-size:12px;padding:2px 8px;border-radius:99px;background:color-mix(in srgb,var(--or) 15%,transparent);color:var(--or);margin-right:4px}
+.sl{font-size:14px;color:var(--mute);margin-top:4px}
+</style>
+<section id="t-ex" hidden>
+  <div class="card stats">
+    <div class="stat"><span class="mute">총 중량</span><b class="num" id="sVol">0kg</b></div>
+    <div class="stat"><span class="mute">세트</span><b class="num" id="sSets">0</b></div>
+    <div class="stat"><span class="mute">유산소</span><b class="num" id="sKm">0km</b></div>
+  </div>
+  <div class="card">
+    <div class="seg"><button id="mW" class="on">근력 운동</button><button id="mC">유산소</button></div>
+    <div id="formW">
+      <input id="eName" list="exList" placeholder="운동 이름 (예: 벤치프레스)" autocomplete="off">
+      <datalist id="exList"></datalist>
+      <div class="mute" style="margin-top:10px">운동 부위 (자동 선택 · 직접 수정 가능)</div>
+      <div class="chips" id="eParts"></div>
+      <div class="sets" id="sets"></div>
+      <div class="row"><button class="btn ghost" id="addSet">+ 세트 추가</button><button class="btn" id="eAdd" style="flex:1">운동 저장</button></div>
+      <div class="hint" id="eHint"></div>
+    </div>
+    <div id="formC" hidden>
+      <select id="cType"><option>러닝머신</option><option>야외 러닝</option><option>걷기</option><option>사이클</option><option>천국의 계단</option><option>로잉</option></select>
+      <div class="g2">
+        <label>경사 (도)<input id="cInc" type="number" inputmode="decimal" placeholder="0"></label>
+        <label>속도 (km/h)<input id="cSpd" type="number" inputmode="decimal" placeholder="6.0"></label>
+        <label>시간 (분)<input id="cMin" type="number" inputmode="numeric" placeholder="자동 계산"></label>
+        <label>거리 (km)<input id="cKm" type="number" inputmode="decimal" placeholder="자동 계산"></label>
+      </div>
+      <button class="btn" id="cAdd" style="width:100%;margin-top:12px">유산소 저장</button>
+      <div class="hint" id="cHint"></div>
+    </div>
+  </div>
+  <div class="card"><h2>오늘 한 운동</h2><div id="exListOut"></div></div>
+</section>
+
+<!-- 바디맵 -->
+<style>
+.bm{aspect-ratio:21/22;max-width:460px;margin:0 auto;width:100%}
+.bm svg{width:100%;height:100%;display:block}
+.legend{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;font-size:13px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:4px;vertical-align:-1px;margin-right:4px}
+.plist{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px}
+.plist div{background:var(--soft);border-radius:12px;padding:8px 10px;font-size:14px}
+.plist small{display:block;font-size:13px;font-weight:400}
+@media(max-width:380px){.plist{grid-template-columns:1fr 1fr}}
+.plist div.on{background:color-mix(in srgb,var(--or) 16%,var(--card));font-weight:600}
+.modal{position:fixed;inset:0;background:#000a;z-index:20;display:grid;place-items:center;padding:16px}
+.modal .card{max-width:420px;width:100%;text-align:center;margin:0}
+.modal{overflow-y:auto}
+.modal img{width:100%;max-height:62vh;object-fit:contain;background:var(--soft);border-radius:14px;border:1px solid var(--line)}
+</style>
+<section id="t-body" hidden>
+  <div class="card">
+    <h2 id="bTitle">오늘의 운동 부위</h2>
+    <div class="bm" id="bm"></div>
+    <div class="legend"><span><i style="background:#ffc9b6"></i>1–3세트</span><span><i style="background:#ff8f6b"></i>4–8세트</span><span><i style="background:#ff4d1f"></i>9세트 이상</span></div>
+    <div class="plist" id="plist"></div>
+    <button class="btn" id="save" style="width:100%;margin-top:14px;background:var(--or);color:#fff">이미지로 저장</button>
+  </div>
+</section>
+<p class="mute" style="text-align:center;margin:18px 0">기록은 이 기기의 브라우저에만 저장돼요 · 칼로리는 1인분 기준 평균값</p>
+</main>
+
+<div class="modal" id="setm" hidden><div class="card" style="text-align:left">
+  <h2>설정</h2>
+  <label class="mute" for="apiKey">식약처 식품영양성분DB API 인증키</label>
+  <input id="apiKey" placeholder="공공데이터포털 일반 인증키(Decoding)" autocomplete="off" style="margin-top:6px">
+  <p class="mute" style="margin:8px 0 0">공공데이터포털(data.go.kr)에서 ‘식품의약품안전처_식품영양성분DB정보’를 활용신청하면 무료로 받을 수 있어요. 발급 직후에는 활성화까지 1시간 정도 걸릴 수 있어요.</p>
+  <p class="mute" id="envNote" style="margin:8px 0 0"></p>
+  <div class="row" style="margin-top:14px"><button class="btn ghost" id="keyTest" style="flex:1">연결 확인</button><button class="btn" id="setClose" style="flex:1">저장</button></div>
+  <div class="hint" id="keyHint"></div>
+</div></div>
+<div class="modal" id="modal" hidden><div class="card">
+  <h2>운동 결과 이미지</h2>
+  <img id="outImg" alt="오늘의 운동 결과">
+  <p class="mute">휴대폰에서는 이미지를 길게 눌러 저장하세요.</p>
+  <div class="row"><button class="btn ghost" id="dl" style="flex:1" hidden>파일로 저장</button><button class="btn" id="mClose" style="flex:1">닫기</button></div>
+</div></div>
+
+<style>
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);z-index:6;padding-bottom:env(safe-area-inset-bottom)}
+nav .wrap{display:grid;grid-template-columns:repeat(3,1fr)}
+nav button{height:64px;border:0;background:none;cursor:pointer;font-weight:600;color:var(--mute);font-size:15px}
+nav button.on{color:var(--ink)}
+nav button.on::after{content:"";display:block;width:24px;height:3px;border-radius:2px;background:var(--or);margin:4px auto 0}
+.toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:30;display:flex;gap:12px;align-items:center}
+.toast button{background:none;border:0;color:var(--or);font-weight:700;cursor:pointer}
+</style>
+<nav><div class="wrap">
+  <button data-t="food" class="on">식단</button><button data-t="ex">운동</button><button data-t="body">바디맵</button>
+</div></nav>
+<div class="toast" id="toast" hidden><span id="tMsg"></span><button id="tUndo">되돌리기</button></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const FOOD={"쌀밥(1공기)":300,"현미밥(1공기)":290,"잡곡밥(1공기)":300,"닭가슴살(100g)":110,"닭가슴살 스테이크":150,"계란(1개)":75,"삶은 계란(1개)":75,"계란후라이(1개)":95,"바나나(1개)":90,"사과(1개)":110,"방울토마토(10개)":30,"고구마(1개 150g)":190,"감자(1개)":130,"오트밀(40g)":150,"우유(200ml)":130,"두유(190ml)":130,"그릭요거트(100g)":100,"프로틴 쉐이크(1스쿱)":120,"단백질바":200,"견과류(30g)":180,"아몬드(20알)":140,"샐러드(드레싱 포함)":150,"두부(반 모)":120,"연어(100g)":200,"소고기(100g)":250,"참치캔(100g)":190,"김치(1접시)":15,"김밥(1줄)":450,"참치김밥(1줄)":520,"라면(1개)":500,"컵라면":300,"비빔밥":600,"불고기(1인분)":350,"제육볶음(1인분)":450,"삼겹살(200g)":660,"닭갈비(1인분)":600,"김치찌개":250,"된장찌개":180,"순두부찌개":220,"갈비탕":500,"냉면":550,"짜장면":700,"짬뽕":650,"우동":450,"돈까스":750,"초밥(10피스)":450,"떡볶이(1인분)":480,"치킨(반 마리)":900,"피자(1조각)":280,"햄버거":550,"샌드위치":400,"토스트":300,"아메리카노":10,"카페라떼":180,"콜라(355ml)":150,"제로콜라":0,"맥주(500ml)":230,"소주(1병)":400};
+const PARTS=[["chest","가슴"],["back","등"],["shoulder","어깨"],["arm","팔"],["forearm","전완근"],["abs","복근"],["glute","엉덩이"],["thigh","허벅지"],["calf","종아리"]];
+const PN=Object.fromEntries(PARTS);
+const EX={"벤치프레스":["chest"],"인클라인 벤치프레스":["chest","shoulder"],"덤벨 프레스":["chest"],"덤벨 플라이":["chest"],"케이블 크로스오버":["chest"],"푸쉬업":["chest","arm"],"딥스":["chest","arm"],"랫풀다운":["back"],"풀업":["back","arm"],"바벨 로우":["back"],"시티드 로우":["back"],"원암 덤벨 로우":["back"],"데드리프트":["back","glute","thigh"],"숄더 프레스":["shoulder"],"사이드 레터럴 레이즈":["shoulder"],"프론트 레이즈":["shoulder"],"페이스풀":["shoulder","back"],"바벨 컬":["arm"],"해머 컬":["arm","forearm"],"트라이셉스 푸쉬다운":["arm"],"리스트 컬":["forearm"],"리버스 컬":["forearm"],"파머스 워크":["forearm"],"스쿼트":["thigh","glute"],"레그 프레스":["thigh","glute"],"레그 익스텐션":["thigh"],"레그 컬":["thigh"],"런지":["thigh","glute"],"루마니안 데드리프트":["thigh","glute"],"힙 쓰러스트":["glute"],"힙 어브덕션":["glute"],"카프 레이즈":["calf"],"크런치":["abs"],"레그 레이즈":["abs"],"플랭크":["abs"]};
+
+let S={days:{},goal:1800,food:{},ex:{}};
+try{const s=JSON.parse(localStorage.getItem("dietlog-v1"));if(s&&s.days)S=Object.assign(S,s)}catch(e){}
+const save=()=>{try{localStorage.setItem("dietlog-v1",JSON.stringify(S))}catch(e){}};
+const pad=n=>String(n).padStart(2,"0");
+const key=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+let cur=new Date();cur.setHours(12,0,0,0);
+const day=()=>S.days[key(cur)]||(S.days[key(cur)]={meals:[],ex:[],cardio:[]});
+const foodDB=()=>Object.assign({},FOOD,S.food);
+const exDB=()=>Object.assign({},EX,S.ex);
+const fmt=n=>Math.round(n).toLocaleString("ko-KR");
+
+// 날짜
+function renderDate(){
+  const t=new Date();t.setHours(12,0,0,0);
+  const diff=Math.round((cur-t)/864e5);
+  const w="일월화수목금토"[cur.getDay()];
+  $("dlabel").textContent=`${cur.getMonth()+1}월 ${cur.getDate()}일 (${w})`+(diff===0?" · 오늘":diff===-1?" · 어제":"");
+  $("gotoday").hidden=diff===0;
+  renderAll();
+}
+const shift=n=>{cur.setDate(cur.getDate()+n);renderDate()};
+$("prev").onclick=()=>shift(-1);$("next").onclick=()=>shift(1);
+$("gotoday").onclick=()=>{cur=new Date();cur.setHours(12,0,0,0);renderDate()};
+
+// 탭
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));
+  ["food","ex","body"].forEach(t=>$("t-"+t).hidden=t!==b.dataset.t);
+  scrollTo(0,0);
+});
+
+// 되돌리기 토스트
+let undoFn=null,tt;
+function toast(msg,undo){$("tMsg").textContent=msg;$("tUndo").hidden=!undo;undoFn=undo;$("toast").hidden=false;clearTimeout(tt);tt=setTimeout(()=>$("toast").hidden=true,3500)}
+$("tUndo").onclick=()=>{if(undoFn)undoFn();$("toast").hidden=true;save();renderAll()};
+
+// 식단
+const SLOTS=["아침","점심","저녁","간식"];
+let slot=(()=>{const h=new Date().getHours();return h<10?0:h<15?1:h<21?2:3})();
+let qty=1;
+$("slots").innerHTML=SLOTS.map((s,i)=>`<button data-i="${i}">${s}</button>`).join("");
+const paintSlots=()=>document.querySelectorAll("#slots button").forEach(b=>b.classList.toggle("on",+b.dataset.i===slot));
+$("slots").onclick=e=>{const b=e.target.closest("button");if(b){slot=+b.dataset.i;paintSlots()}};
+function fillFoodList(){$("foodList").innerHTML=Object.keys(foodDB()).map(k=>`<option value="${esc(k)}">`).join("")}
+function findFood(q){
+  q=q.trim();if(!q)return null;const db=foodDB();
+  if(q in db)return[q,db[q]];
+  const k=Object.keys(db).find(k=>k.replace(/\(.*\)/,"").trim()===q)||Object.keys(db).find(k=>k.includes(q));
+  return k?[k,db[k]]:null;
+}
+function foodHint(){
+  const q=$("fName").value.trim(),f=findFood(q);
+  $("qv").textContent=qty+"인분";
+  if(!q){$("fHint").textContent="";$("fKcal").hidden=true;return}
+  if(f){$("fKcal").hidden=true;$("fHint").innerHTML=`<b>${esc(f[0])}</b> · <span class="num">${fmt(f[1]*qty)} kcal</span>`}
+  else{$("fKcal").hidden=false;$("fHint").textContent=NATIVE&&getKey()?"아래 식약처 검색 결과에서 고르거나, 1인분 칼로리를 직접 입력하세요.":"목록에 없는 음식이에요. 1인분 칼로리를 입력하면 다음부터 자동으로 나와요."}
+}
+$("fName").oninput=()=>{foodHint();schedApi()};
+$("qm").onclick=()=>{qty=Math.max(.5,qty-.5);foodHint()};
+$("qp").onclick=()=>{qty=Math.min(10,qty+.5);foodHint()};
+function addFood(){
+  const q=$("fName").value.trim();if(!q){$("fName").focus();return}
+  let f=findFood(q);
+  if(!f){const k=parseFloat($("fKcal").value);if(!(k>=0)){$("fKcal").focus();$("fHint").textContent="칼로리를 입력해 주세요.";return}
+    S.food[q]=k;f=[q,k];fillFoodList()}
+  day().meals.push({slot,name:f[0],qty,kcal:f[1]*qty});
+  save();$("fName").value="";$("fKcal").value="";qty=1;foodHint();$("api").innerHTML="";renderFood();
+  toast(`${SLOTS[slot]}에 ${f[0]} 추가`);
+}
+$("fAdd").onclick=addFood;
+$("fName").onkeydown=$("fKcal").onkeydown=e=>{if(e.key==="Enter")addFood()};
+$("goal").onchange=()=>{const g=parseInt($("goal").value);if(g>0){S.goal=g;save();renderFood()}};
+function renderFood(){
+  const d=day(),tot=d.meals.reduce((a,m)=>a+m.kcal,0),g=S.goal;
+  $("kTotal").textContent=fmt(tot);$("goal").value=g;
+  $("kLeft").textContent=tot<=g?`목표까지 ${fmt(g-tot)} kcal 남음`:`목표보다 ${fmt(tot-g)} kcal 초과`;
+  const p=Math.min(tot/g,1),C=2*Math.PI*50,col=tot>g?"var(--or)":"var(--bl)";
+  $("ring").innerHTML=`<circle cx="60" cy="60" r="50" fill="none" stroke="var(--line)" stroke-width="12"/><circle cx="60" cy="60" r="50" fill="none" stroke="${col}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C*p} ${C}" transform="rotate(-90 60 60)"/><text x="60" y="66" text-anchor="middle" font-size="18" font-weight="700" fill="currentColor">${Math.round(tot/g*100)}%</text>`;
+  $("meals").innerHTML=SLOTS.map((s,i)=>{
+    const it=d.meals.map((m,j)=>[m,j]).filter(([m])=>m.slot===i);
+    const sum=it.reduce((a,[m])=>a+m.kcal,0);
+    return `<h3><span>${s}</span><span class="num mute">${fmt(sum)} kcal</span></h3>`+(it.length?it.map(([m,j])=>`<div class="item"><span class="n">${esc(m.name)}${m.qty!==1?` <span class="mute">×${m.qty}</span>`:""}</span><span class="num">${fmt(m.kcal)} kcal</span><button class="x" data-j="${j}" aria-label="삭제">×</button></div>`).join(""):`<div class="empty">아직 기록이 없어요</div>`);
+  }).join("");
+}
+$("meals").onclick=e=>{const b=e.target.closest(".x");if(!b)return;const d=day(),j=+b.dataset.j,[m]=d.meals.splice(j,1);save();renderFood();toast(`${m.name} 삭제`,()=>d.meals.splice(j,0,m))};
+
+// 운동
+let parts=[],sets=[{kg:"",reps:""}];
+$("mW").onclick=()=>{$("mW").classList.add("on");$("mC").classList.remove("on");$("formW").hidden=false;$("formC").hidden=true};
+$("mC").onclick=()=>{$("mC").classList.add("on");$("mW").classList.remove("on");$("formW").hidden=true;$("formC").hidden=false};
+function fillExList(){$("exList").innerHTML=Object.keys(exDB()).map(k=>`<option value="${esc(k)}">`).join("")}
+const paintParts=()=>$("eParts").innerHTML=PARTS.map(([k,n])=>`<button data-k="${k}" class="${parts.includes(k)?"on":""}">${n}</button>`).join("");
+$("eParts").onclick=e=>{const b=e.target.closest("button");if(!b)return;const k=b.dataset.k;parts=parts.includes(k)?parts.filter(x=>x!==k):[...parts,k];paintParts()};
+$("eName").oninput=()=>{const p=exDB()[$("eName").value.trim()];if(p){parts=[...p];paintParts()}};
+function paintSets(){
+  $("sets").innerHTML=sets.map((s,i)=>`<div class="set"><i>${i+1}</i><input type="number" inputmode="decimal" placeholder="kg" data-i="${i}" data-f="kg" value="${esc(s.kg)}"><input type="number" inputmode="numeric" placeholder="회" data-i="${i}" data-f="reps" value="${esc(s.reps)}"><button class="x" data-i="${i}" aria-label="세트 삭제">×</button></div>`).join("");
+}
+$("sets").oninput=e=>{const t=e.target;if(t.dataset.f)sets[t.dataset.i][t.dataset.f]=t.value};
+$("sets").onclick=e=>{const b=e.target.closest(".x");if(b&&sets.length>1){sets.splice(+b.dataset.i,1);paintSets()}};
+$("addSet").onclick=()=>{const l=sets[sets.length-1];sets.push({kg:l.kg,reps:l.reps});paintSets()};
+$("eAdd").onclick=()=>{
+  const n=$("eName").value.trim();
+  if(!n){$("eHint").textContent="운동 이름을 입력해 주세요.";$("eName").focus();return}
+  if(!parts.length){$("eHint").textContent="운동 부위를 하나 이상 골라 주세요.";return}
+  const ok=sets.map(s=>({kg:parseFloat(s.kg)||0,reps:parseInt(s.reps)||0})).filter(s=>s.reps>0);
+  if(!ok.length){$("eHint").textContent="횟수를 입력해 주세요.";return}
+  if(!EX[n]){S.ex[n]=[...parts];fillExList()}
+  day().ex.push({name:n,parts:[...parts],sets:ok});save();
+  $("eName").value="";parts=[];sets=[{kg:"",reps:""}];paintParts();paintSets();$("eHint").textContent="";
+  renderEx();toast(`${n} 저장`);
+};
+function cardioCalc(){
+  let s=parseFloat($("cSpd").value)||0,m=parseFloat($("cMin").value)||0,k=parseFloat($("cKm").value)||0;
+  const a={s:0,m:0,k:0};
+  if(!k&&s&&m)a.k=k=s*m/60;
+  else if(!m&&s&&k)a.m=m=k/s*60;
+  else if(!s&&k&&m)a.s=s=k/(m/60);
+  return{s,m,k,a};
+}
+function cardioHint(){
+  const{a}=cardioCalc();
+  $("cKm").placeholder=a.k?`${a.k.toFixed(2)} (자동)`:"자동 계산";
+  $("cMin").placeholder=a.m?`${Math.round(a.m)} (자동)`:"자동 계산";
+  $("cSpd").placeholder=a.s?`${a.s.toFixed(1)} (자동)`:"6.0";
+}
+$("cMin").oninput=$("cSpd").oninput=$("cKm").oninput=cardioHint;
+$("cAdd").onclick=()=>{
+  const r=cardioCalc(),spd=Math.round(r.s*10)/10,min=Math.round(r.m),km=r.k;
+  if(!km&&!min){$("cHint").textContent="시간이나 거리를 입력해 주세요.";return}
+  day().cardio.push({type:$("cType").value,inc:parseFloat($("cInc").value)||0,spd,min,km:Math.round(km*100)/100});save();
+  ["cInc","cSpd","cMin","cKm"].forEach(i=>$(i).value="");cardioHint();$("cHint").textContent="";
+  renderEx();toast("유산소 저장");
+};
+const vol=e=>e.sets.reduce((a,s)=>a+s.kg*s.reps,0);
+function renderEx(){
+  const d=day(),V=d.ex.reduce((a,e)=>a+vol(e),0),N=d.ex.reduce((a,e)=>a+e.sets.length,0),K=d.cardio.reduce((a,c)=>a+c.km,0);
+  $("sVol").textContent=fmt(V)+"kg";$("sSets").textContent=N;$("sKm").textContent=K.toFixed(1)+"km";
+  const w=d.ex.map((e,j)=>`<div class="ex"><div class="top"><b>${esc(e.name)}</b><span class="num">${fmt(vol(e))}kg</span><button class="x" data-w="${j}" aria-label="삭제">×</button></div><div style="margin-top:4px">${e.parts.map(p=>`<span class="tag">${PN[p]}</span>`).join("")}</div><div class="sl num">${e.sets.map(s=>`${s.kg}kg×${s.reps}`).join(" · ")}</div></div>`);
+  const c=d.cardio.map((c,j)=>`<div class="ex"><div class="top"><b>${esc(c.type)}</b><span class="num">${c.km}km</span><button class="x" data-c="${j}" aria-label="삭제">×</button></div><div class="sl num">경사 ${c.inc}도 · 속도 ${c.spd}km/h · ${c.min}분</div></div>`);
+  $("exListOut").innerHTML=w.concat(c).join("")||`<div class="empty">아직 기록이 없어요</div>`;
+  renderBody();
+}
+$("exListOut").onclick=e=>{const b=e.target.closest(".x");if(!b)return;const d=day();
+  if(b.dataset.w){const j=+b.dataset.w,[x]=d.ex.splice(j,1);toast(`${x.name} 삭제`,()=>d.ex.splice(j,0,x))}
+  else{const j=+b.dataset.c,[x]=d.cardio.splice(j,1);toast(`${x.type} 삭제`,()=>d.cardio.splice(j,0,x))}
+  save();renderEx()};
+
+// 바디맵
+const HI=["#ffc9b6","#ff8f6b","#ff4d1f"];
+function levels(){
+  const c={},v={};day().ex.forEach(e=>e.parts.forEach(p=>{c[p]=(c[p]||0)+e.sets.length;v[p]=(v[p]||0)+vol(e)}));
+  const L={};for(const p in c)L[p]=c[p]>=9?3:c[p]>=4?2:1;return[L,c,v];
+}
+const SIL="M101 64L93 64C93 71 90 76 84 78C74 81 64 82 58 88C52 94 50 102 49 112C47 124 45 136 44 148C42 160 38 172 36 186C35 198 34 208 33 216C31 222 30 230 33 236C36 240 40 236 40 230C41 222 42 214 44 206C48 192 52 176 55 160C57 150 59 140 61 130C63 140 64 152 66 162C67 174 66 184 64 194C62 204 62 214 63 222C64 240 66 262 70 282C72 296 74 306 74 316C73 330 74 346 76 360C77 370 77 378 76 384C74 390 76 394 84 394C90 394 92 390 92 384C92 372 93 356 94 340C95 326 95 318 96 310C97 290 97.6 268 98 252L101 242Z";
+const FA="M48 160C44 172 40 186 38 200C40 202 43 202 45 200C49 188 53 174 55 162C53 158 50 158 48 160Z",DT="M60 85C51 89 46 102 48 117C54 117 60 111 64 103C68 95 67 88 60 85Z";
+const FRONT=[["shoulder",DT],["chest","M99 84C88 82 74 84 66 92C62 98 63 108 68 114C76 120 90 120 99 116Z"],["arm","M52 120C49 132 48 142 50 152C53 154 56 152 57 148C59 138 60 128 60 118C57 116 54 117 52 120Z"],["forearm",FA],
+ ["abs","M91 122L98 122L98 136L90 136Q89 129 91 122Z"],["abs","M90 139L98 139L98 153L90 153Z"],["abs","M90 156L98 156L98 170L90 170Z"],["abs","M90 173L98 173L98 194Q93 190 90 182Z"],["abs","M70 124C74 142 76 162 76 184C80 186 84 186 86 182C86 164 86 142 86 124C80 121 74 121 70 124Z"],
+ ["thigh","M70 238C68 258 70 282 76 306C82 310 88 310 92 306C96 286 97 262 96 244C88 236 78 234 70 238Z"],["calf","M76 324C74 338 75 352 78 364C81 366 84 364 85 360C87 348 87 336 86 324C83 320 79 320 76 324Z"]];
+const BACK=[["shoulder",DT],["back","M99 64C94 70 86 76 74 82C82 86 90 92 94 104C96 112 98 120 99 124Z"],["back","M66 96C64 108 64 124 66 140C70 156 78 170 90 178C94 176 96 170 96 162C94 146 90 126 86 106C80 98 72 94 66 96Z"],["back","M92 182C93 192 95 200 99 206L99 176C97 178 94 180 92 182Z"],
+ ["arm","M52 118C48 130 48 144 51 154C55 154 58 150 59 144C61 134 61 124 60 116C57 113 54 114 52 118Z"],["forearm",FA],["glute","M66 208C62 220 64 234 72 242C80 248 92 246 99 240L99 212C90 206 76 204 66 208Z"],
+ ["thigh","M70 252C70 272 74 292 78 306C84 310 90 308 92 304C96 286 97 268 96 254C88 248 78 248 70 252Z"],["calf","M75 320C71 334 72 350 77 362C80 364 84 362 86 356C89 344 89 332 87 322C83 316 78 316 75 320Z"]];
+function bodySVG(L,c){
+  const M=g=>`<g>${g}</g><g transform="matrix(-1 0 0 1 200 0)">${g}</g>`;
+  const fig=(sh,dx,lab)=>`<g transform="translate(${dx},8)"><ellipse cx="100" cy="398" rx="44" ry="5" fill="${c.mus}" opacity=".5"/><g fill="${c.base}"><ellipse cx="100" cy="38" rx="17" ry="21"/>${M(`<path d="${SIL}"/>`)}</g>${M(sh.map(([p,d])=>`<path d="${d}" fill="${L[p]?HI[L[p]-1]:c.mus}"/>`).join(""))}<text x="100" y="424" text-anchor="middle" font-size="14" font-weight="600" fill="${c.txt}" font-family="Pretendard,sans-serif">${lab}</text></g>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 440">${fig(FRONT,0,"앞")}${fig(BACK,220,"뒤")}</svg>`;
+}
+const LIGHT={base:"#ece8e1",mus:"#d9d3c9",txt:"#6d6a64"},DARK={base:"#2a2c33",mus:"#3d4049",txt:"#9c9a94"};
+const dark=()=>{const t=document.documentElement.dataset.theme;return t?t==="dark":matchMedia("(prefers-color-scheme: dark)").matches};
+function renderBody(){
+  const[L,c,v]=levels();
+  $("bm").innerHTML=bodySVG(L,dark()?DARK:LIGHT);
+  $("bTitle").textContent=`${cur.getMonth()+1}월 ${cur.getDate()}일 운동 부위`;
+  $("plist").innerHTML=PARTS.map(([k,n])=>`<div class="${c[k]?"on":""}">${n}<small class="mute num">${c[k]?`${c[k]}세트 · ${fmt(v[k])}kg`:"–"}</small></div>`).join("");
+}
+$("save").onclick=()=>{
+  const[L]=levels(),d=day(),W=900,P=60,cv=document.createElement("canvas");
+  let x=cv.getContext("2d");const F="Pretendard,-apple-system,sans-serif",SF=`400 22px ${F}`,IW=W-2*P-48;
+  const wrap=t=>{x.font=SF;const o=[];let ln="";for(const w of t.split(" ")){const n=ln?ln+" "+w:w;if(x.measureText(n).width>IW&&ln){o.push(ln);ln=w}else ln=n}if(ln)o.push(ln);return o};
+  const exR=d.ex.map(e=>({t:e.name,r:fmt(vol(e))+"kg",tags:e.parts.map(p=>PN[p]),lines:wrap(e.sets.map(s=>`${s.kg}kg×${s.reps}`).join(" · "))}));
+  const caR=d.cardio.map(c=>({t:c.type,r:c.km+"km",tags:[],lines:wrap(`경사 ${c.inc}도 · 속도 ${c.spd}km/h · ${c.min}분`)}));
+  const rh=r=>62+(r.tags.length?42:0)+r.lines.length*32+18;
+  const secH=a=>a.length?70+a.reduce((s,r)=>s+rh(r)+12,0):0;
+  const H=1110+(exR.length||caR.length?secH(exR)+secH(caR):80)+50;
+  cv.width=W;cv.height=H;x=cv.getContext("2d");
+  x.fillStyle="#f4f2ee";x.fillRect(0,0,W,H);
+  x.fillStyle="#17181c";x.font=`800 52px ${F}`;x.fillText(`${cur.getFullYear()}. ${cur.getMonth()+1}. ${cur.getDate()}`,60,100);
+  x.fillStyle="#6d6a64";x.font=`500 28px ${F}`;x.fillText("오늘의 운동 기록",60,145);
+  const img=new Image(),url=URL.createObjectURL(new Blob([bodySVG(L,LIGHT)],{type:"image/svg+xml"}));
+  img.onload=()=>{
+    x.drawImage(img,90,165,720,754);URL.revokeObjectURL(url);
+    const V=d.ex.reduce((a,e)=>a+vol(e),0),K=d.cardio.reduce((a,c)=>a+c.km,0),M=d.cardio.reduce((a,c)=>a+c.min,0);
+    const tw=(W-2*P-36)/4;
+    [["총 중량",fmt(V)+"kg"],["세트",d.ex.reduce((a,e)=>a+e.sets.length,0)+""],["유산소 거리",K.toFixed(1)+"km"],["유산소 시간",fmt(M)+"분"]].forEach(([l,v],i)=>{
+      const bx=P+i*(tw+12);x.fillStyle="#fff";x.beginPath();x.roundRect(bx,975,tw,100,20);x.fill();
+      x.fillStyle="#6d6a64";x.font=`500 20px ${F}`;x.fillText(l,bx+20,1010);
+      x.fillStyle="#17181c";x.font=`800 30px ${F}`;x.fillText(v,bx+20,1055)});
+    let y=1110;
+    const sec=(title,sub,rows)=>{
+      if(!rows.length)return;
+      x.fillStyle="#17181c";x.font=`800 30px ${F}`;x.fillText(title,P,y+40);
+      const tw2=x.measureText(title).width;x.fillStyle="#6d6a64";x.font=`500 22px ${F}`;x.fillText(sub,P+tw2+14,y+40);
+      y+=70;
+      rows.forEach(r=>{
+        const h=rh(r);x.fillStyle="#fff";x.beginPath();x.roundRect(P,y,W-2*P,h,18);x.fill();
+        let yy=y+50;x.fillStyle="#17181c";x.font=`700 28px ${F}`;x.textAlign="left";x.fillText(r.t,P+24,yy);
+        x.textAlign="right";x.fillStyle="#ff5a26";x.fillText(r.r,W-P-24,yy);x.textAlign="left";
+        if(r.tags.length){let tx=P+24;yy+=12;x.font=`600 18px ${F}`;
+          r.tags.forEach(t=>{const w=x.measureText(t).width+24;x.fillStyle="#ffe3d9";x.beginPath();x.roundRect(tx,yy,w,30,15);x.fill();x.fillStyle="#e0441a";x.fillText(t,tx+12,yy+21);tx+=w+8});yy+=30}
+        x.fillStyle="#6d6a64";x.font=SF;r.lines.forEach(l=>{yy+=32;x.fillText(l,P+24,yy)});
+        y+=h+12;
+      });
+    };
+    sec("근력 운동",`${exR.length}종목 · ${fmt(V)}kg`,exR);
+    sec("유산소",`${K.toFixed(1)}km · ${fmt(M)}분`,caR);
+    if(!exR.length&&!caR.length){x.fillStyle="#6d6a64";x.font=`500 24px ${F}`;x.fillText("기록된 운동이 없어요",P,y+50)}
+    const png=cv.toDataURL("image/png");
+    $("outImg").src=png;outPng=png;$("dl").hidden=!(DL||NATIVE);$("modal").hidden=false;
+    cv.toBlob(b=>outBlob=b,"image/png");
+  };
+  img.src=url;
+};
+let DL=null,outBlob=null,outPng="";
+try{window.claude&&claude.use("downloads").then(d=>DL=d).catch(()=>{})}catch(e){}
+$("dl").onclick=async()=>{
+  if(NATIVE){const r=Android.saveImage(outPng.split(",")[1],`운동기록_${key(cur)}.png`);toast(r==="ok"?"갤러리의 Pictures/다이어트기록에 저장했어요":"저장하지 못했어요: "+r);return}
+  if(!DL||!outBlob)return;
+  try{await DL.save({filename:`운동기록_${key(cur)}.png`,data:outBlob});toast("이미지를 저장했어요")}
+  catch(e){if(e&&e.code!=="declined")toast(e.code==="host_unavailable"?"이 앱에서는 파일 저장이 안 돼요. 이미지를 길게 눌러 저장하세요":"저장하지 못했어요. 이미지를 길게 눌러 저장하세요")}
+};
+$("mClose").onclick=()=>$("modal").hidden=true;
+$("modal").onclick=e=>{if(e.target.id==="modal")$("modal").hidden=true};
+new MutationObserver(renderBody).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+
+// 식약처 식품영양성분DB
+const NATIVE=typeof window.Android!=="undefined"&&!!window.Android.httpGet;
+const getKey=()=>{try{return localStorage.getItem("mfdsKey")||""}catch(e){return""}};
+const pend={};let rid=0;
+window.__nativeCb=(id,ok,body)=>{const p=pend[id];if(!p)return;delete pend[id];ok?p.res(body):p.rej(new Error(body||"네트워크 오류"))};
+const nativeGet=url=>new Promise((res,rej)=>{const id=++rid;pend[id]={res,rej};Android.httpGet(id,url);setTimeout(()=>{if(pend[id]){delete pend[id];rej(new Error("응답 시간이 초과됐어요"))}},20000)});
+async function mfds(q,k){
+  k=k||getKey();
+  const sk=k.includes("%")?k:encodeURIComponent(k);
+  const url=`https://apis.data.go.kr/1471000/FoodNtrCpntDbInfo03/getFoodNtrCpntDbInq03?serviceKey=${sk}&type=json&pageNo=1&numOfRows=40&FOOD_NM_KR=${encodeURIComponent(q)}`;
+  const t=(await nativeGet(url)).trim();
+  if(t.startsWith("<")){const m=t.match(/<(returnAuthMsg|errMsg|resultMsg)>([^<]*)/);throw new Error(m?m[2]:"API 응답 오류")}
+  const j=JSON.parse(t),r=j.response||j,h=r.header||{};
+  if(h.resultCode&&h.resultCode!=="00")throw new Error(h.resultMsg||("오류 코드 "+h.resultCode));
+  let it=r.body&&r.body.items;if(it&&it.item)it=it.item;if(!Array.isArray(it))it=it?[it]:[];
+  return it.map(o=>{
+    const e=parseFloat(o.AMT_NUM1),base=parseFloat(o.SERVING_SIZE)||100,w=parseFloat(o.Z10500);
+    if(!(e>=0)||!o.FOOD_NM_KR)return null;
+    const per=w>0;
+    return{name:String(o.FOOD_NM_KR),kcal:Math.round(per?e*w/base:e),unit:per?`1인분 ${o.Z10500}`:`${o.SERVING_SIZE||"100g"} 기준`,sub:[o.DB_GRP_NM,o.MAKER_NM&&o.MAKER_NM!=="해당없음"?o.MAKER_NM:""].filter(Boolean).join(" · ")};
+  }).filter(Boolean);
+}
+let apiT,apiSeq=0,apiRes=[];
+function schedApi(){
+  clearTimeout(apiT);const q=$("fName").value.trim();
+  if(q.length<2||!NATIVE||!getKey()){$("api").innerHTML="";return}
+  apiT=setTimeout(async()=>{
+    const my=++apiSeq;$("api").innerHTML=`<div class="src"><span>식약처 DB 검색 중…</span></div>`;
+    try{const r=await mfds(q);if(my!==apiSeq)return;apiRes=r;
+      $("api").innerHTML=`<div class="src"><span>식약처 식품영양성분DB</span><span>${r.length}건</span></div>`+(r.length?r.map((o,i)=>`<button class="r" data-i="${i}"><span>${esc(o.name)}<small>${esc(o.sub?o.sub+" · ":"")}${esc(o.unit)}</small></span><b class="num">${fmt(o.kcal)} kcal</b></button>`).join(""):`<div class="empty">검색 결과가 없어요. 다른 이름으로 검색해 보세요.</div>`);
+    }catch(e){if(my===apiSeq)$("api").innerHTML=`<div class="empty">식약처 DB 검색 실패: ${esc(e.message)}</div>`}
+  },500);
+}
+$("api").onclick=e=>{const b=e.target.closest(".r");if(!b)return;const o=apiRes[+b.dataset.i];
+  S.food[o.name]=o.kcal;save();fillFoodList();$("fName").value=o.name;$("api").innerHTML="";foodHint();$("fAdd").focus()};
+$("gear").onclick=()=>{$("apiKey").value=getKey();$("keyHint").textContent="";
+  $("envNote").textContent=NATIVE?"":"지금은 웹 미리보기라 식약처 검색이 동작하지 않아요. 앱(APK)에서 인증키를 넣으면 음식 이름 입력 시 자동으로 검색돼요.";
+  $("keyTest").hidden=!NATIVE;$("setm").hidden=false};
+$("setClose").onclick=()=>{try{localStorage.setItem("mfdsKey",$("apiKey").value.trim())}catch(e){}$("setm").hidden=true;toast("설정을 저장했어요")};
+$("keyTest").onclick=async()=>{const k=$("apiKey").value.trim();if(!k){$("keyHint").textContent="인증키를 입력해 주세요.";return}
+  $("keyHint").textContent="확인 중…";
+  try{const r=await mfds("바나나",k);$("keyHint").textContent=`연결 성공! ‘바나나’ 검색 결과 ${r.length}건`}catch(e){$("keyHint").textContent="연결 실패: "+e.message}};
+$("setm").onclick=e=>{if(e.target.id==="setm")$("setm").hidden=true};
+// 안드로이드 뒤로가기: 열린 창을 먼저 닫음
+window.__back=()=>{for(const id of["modal","setm"])if(!$(id).hidden){$(id).hidden=true;return true}
+  const t=document.querySelector("nav button.on");if(t&&t.dataset.t!=="food"){document.querySelector('nav button[data-t=food]').click();return true}return false};
+
+function renderAll(){renderFood();renderEx()}
+paintSlots();fillFoodList();fillExList();paintParts();paintSets();renderDate();
+}
+</script>
+</body>
+</html>
