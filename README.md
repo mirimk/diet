@@ -3,7 +3,15 @@
 식단·운동 기록 웹 화면(`app/src/main/assets/index.html`)을 안드로이드 앱으로 감싼 프로젝트입니다.
 Android 10 이상에서 동작합니다.
 
-## APK 만드는 방법
+## APK 받기
+휴대폰 브라우저로 아래 주소를 열면 최신 APK가 바로 내려받아집니다.
+
+https://github.com/mirimk/diet/releases/latest/download/diet-app.apk
+
+(저장소가 비공개면 GitHub에 로그인한 상태에서 **Releases** 메뉴로 들어가 받으세요.)
+`main` 에 변경을 올릴 때마다 GitHub Actions가 새 APK를 만들어 Releases 에 올립니다.
+
+## APK 직접 만드는 방법
 
 ### 방법 1. GitHub로 자동 빌드 (Android Studio 설치 필요 없음)
 1. github.com 에서 새 저장소(Private 가능)를 만듭니다.
